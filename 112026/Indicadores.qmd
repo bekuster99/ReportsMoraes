@@ -1,0 +1,168 @@
+---
+format:
+  html:
+    page-layout: full
+    theme: cosmo
+    toc: false
+    css: styles.css
+execute:
+  echo: false
+---
+
+```{python}
+#| include: false
+#| warning: false
+#| message: false
+import sys; sys.path.insert(0, "scripts")
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from IPython.display import HTML, display
+from loader import (carregar_base, MES_FOCO, ANO_FOCO, ORDEM_MESES,
+                    COL_VALOR, COL_CATEG)
+
+_EXTRA = "<extra" + "></extra>"
+COR_UP, COR_DOWN, COR_NEUTRA = "#0F766E", "#B91C1C", "#64748B"
+
+# ---------- Base mensal por categoria ----------
+df = carregar_base()
+CATS = ["A", "B", "C", "E", "F", "G", "I"]
+base = df[df[COL_CATEG].isin(CATS)]
+m = (base.pivot_table(index="AnoMes", columns=COL_CATEG, values=COL_VALOR,
+                      aggfunc="sum", fill_value=0, observed=True)
+         .reindex(columns=CATS, fill_value=0)
+         .sort_index())
+
+# ---------- Indicadores (despesas e deduções já vêm negativas na base) ----------
+RL = m["A"] + m["B"]                 # Receita Líquida = A - B
+MC = RL + m["C"]                     # Margem = RL - C (C inclui C1, C2, C3)
+EB = MC + m["E"] + m["F"]            # EBITDA = MC - E - F (F inclui F2)
+LL = EB + m["G"] + m["I"]            # Lucro Líquido = EBITDA - G - I
+
+INDICADORES = [
+    ("Receita Líquida",        RL, "A − B"),
+    ("Margem de Contribuição", MC, "A − B − C"),
+    ("EBITDA",                 EB, "A − B − C − E − F"),
+    ("Lucro Líquido",          LL, "A − B − C − E − F − G − I"),
+]
+
+A_SAFE = m["A"].replace(0, np.nan)
+i = ORDEM_MESES.index(MES_FOCO)
+mm = f"{i+1:02d}"
+ind_mes         = f"{ANO_FOCO}-{mm}"
+ind_mes_ant_ano = f"{ANO_FOCO-1}-{mm}"
+MES_CURTO       = MES_FOCO[:3]
+
+def periodo(serie, ano, ate_idx):
+    idx = [f"{ano}-{k+1:02d}" for k in range(ate_idx + 1)]
+    return serie.reindex(idx).fillna(0).sum()
+
+def pct_periodo(v, ano, ate_idx):
+    den = periodo(m["A"], ano, ate_idx)
+    return periodo(v, ano, ate_idx) / den * 100 if den else np.nan
+
+def pct_mes(v, chave):
+    den = m["A"].get(chave, 0)
+    return v.get(chave, 0) / den * 100 if den else np.nan
+
+def fmt_pct(v):
+    return "—" if pd.isna(v) else f"{v:.1f}%".replace(".", ",")
+
+def delta_pp(a, b):
+    if pd.isna(a) or pd.isna(b):
+        return ""
+    d = a - b
+    seta = "▲" if d >= 0 else "▼"
+    return f"{seta} {abs(d):.1f}".replace(".", ",") + " p.p."
+
+def cor_pp(a, b):
+    return COR_UP if (not pd.isna(a) and not pd.isna(b) and a >= b) else COR_DOWN
+
+def card(titulo, valor, delta="", cor=COR_NEUTRA):
+    d = (f"<div style='font-size:0.75rem;font-weight:600;margin-top:0.3rem;color:{cor};'>{delta}</div>"
+         if delta else "")
+    return (
+        "<div style='background:#ffffff;border:1px solid #E2E5EA;border-left:5px solid #C9A227;"
+        "border-radius:8px;padding:1.1rem 1.3rem;box-shadow:0 1px 3px rgba(15,23,42,0.06);'>"
+        "<div style='font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;"
+        f"color:#64748B;font-weight:600;margin-bottom:0.35rem;'>{titulo}</div>"
+        "<div style='font-size:1.65rem;font-weight:700;color:#0B2545;line-height:1.15;'>"
+        f"{valor}</div>"
+        f"{d}</div>")
+
+def linha_kpis(cards_html):
+    return ("<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));"
+            "gap:1rem;margin:1rem 0 1.5rem 0;'>" + "".join(cards_html) + "</div>")
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+display(HTML(
+    "<div style='background:linear-gradient(135deg,#0B2545 0%,#2E4472 100%);"
+    "border-bottom:4px solid #C9A227;color:white;padding:2.5rem 2rem;"
+    "border-radius:10px;margin-bottom:2rem;'>"
+    "<h1 style='color:white;margin:0;font-size:1.8rem;border:none;'>Indicadores Financeiros</h1>"
+    "<p style='color:#C7D2E8;margin:0.4rem 0 0;'>"
+    f"Transportadora Moraes e Silveira — {MES_FOCO}/{ANO_FOCO} · % sobre a Receita Bruta (A)</p>"
+    "</div>"))
+
+for nome, v, formula in INDICADORES:
+    k_mes     = pct_mes(v, ind_mes)
+    k_ano     = pct_periodo(v, ANO_FOCO, i)
+    k_mes_ant = pct_mes(v, ind_mes_ant_ano)
+    k_ano_ant = pct_periodo(v, ANO_FOCO - 1, i)
+
+    cards = [
+        card(f"No Mês ({MES_CURTO}/{ANO_FOCO})", fmt_pct(k_mes),
+             f"{delta_pp(k_mes, k_mes_ant)} vs {MES_CURTO}/{ANO_FOCO-1}",
+             cor_pp(k_mes, k_mes_ant)),
+        card(f"No Ano (Jan–{MES_CURTO}/{ANO_FOCO})", fmt_pct(k_ano),
+             f"{delta_pp(k_ano, k_ano_ant)} vs Jan–{MES_CURTO}/{ANO_FOCO-1}",
+             cor_pp(k_ano, k_ano_ant)),
+        card(f"Mesmo Mês Ano Anterior ({MES_CURTO}/{ANO_FOCO-1})", fmt_pct(k_mes_ant)),
+        card(f"Ano Anterior até o Mês (Jan–{MES_CURTO}/{ANO_FOCO-1})", fmt_pct(k_ano_ant)),
+    ]
+
+    display(HTML(
+        "<h2 style='color:#0B2545;font-weight:700;font-size:1.4rem;"
+        "border-bottom:3px solid #0B2545;padding-bottom:0.4rem;margin-top:2.8rem;'>"
+        f"{nome}</h2>"
+        "<p style='font-size:0.8rem;color:#64748B;margin:-0.4rem 0 0.5rem 0;'>"
+        f"Fórmula: {formula} · % sobre Receita Bruta (A)</p>"
+        + linha_kpis(cards)))
+
+    janela    = [k for k in v.index if f"{ANO_FOCO-1}-{mm}" <= k <= ind_mes]
+    valor_rs  = v.reindex(janela).fillna(0)
+    pct_s     = (v / A_SAFE * 100).reindex(janela)
+    valor_fmt = valor_rs.map(lambda x: f"{x:,.2f}".replace(",", "X")
+                             .replace(".", ",").replace("X", "."))
+    cores_bar = ["#C9A227" if k == ind_mes else "#0B2545" for k in janela]
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(
+        go.Bar(x=janela, y=valor_rs, marker_color=cores_bar, name="Valor (R$)",
+               customdata=valor_fmt,
+               hovertemplate="R$ %{customdata}" + _EXTRA),
+        secondary_y=False)
+    fig.add_trace(
+        go.Scatter(x=janela, y=pct_s, mode="lines+markers",
+                   line=dict(color="#0F766E", width=3), marker=dict(size=8),
+                   name="% da Receita Bruta",
+                   hovertemplate="%{y:.1f}%" + _EXTRA),
+        secondary_y=True)
+    fig.update_layout(
+        showlegend=True,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Segoe UI, Arial", size=13, color="#1E293B"),
+        margin=dict(t=30, b=10),
+        height=340)
+    fig.update_yaxes(title_text="Valor (R$)", secondary_y=False, showgrid=False)
+    fig.update_yaxes(title_text="% s/ Receita Bruta", secondary_y=True,
+                     showgrid=False, ticksuffix="%")
+    fig.show()
+```

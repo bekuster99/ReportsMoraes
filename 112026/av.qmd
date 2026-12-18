@@ -1,0 +1,209 @@
+---
+format:
+  html:
+    page-layout: full
+    theme: cosmo
+    toc: false
+    css: styles.css
+execute:
+  echo: false
+---
+
+```{python}
+#| include: false
+#| warning: false
+#| message: false
+import sys; sys.path.insert(0, "scripts")
+import numpy as np
+import pandas as pd
+from IPython.display import HTML, display
+from loader import (carregar_base, MES_FOCO, ANO_FOCO, ORDEM_MESES,
+                    COL_VALOR, COL_CATEG, brl)
+
+# Colunas definidas aqui para não depender da versão do loader.py
+COL_CLASS = "Classificação Competencia"
+COL_MASK  = "Máscara"
+
+df = carregar_base()
+i = ORDEM_MESES.index(MES_FOCO)
+ANO_ANT = ANO_FOCO - 1
+ANO_2024 = ANO_FOCO - 2
+MESES_TRI = ORDEM_MESES[max(i - 2, 0):i + 1]   # últimos 3 meses
+MESES_ATE = ORDEM_MESES[:i + 1]                 # Janeiro até o mês de foco
+MES_CURTO = MES_FOCO[:3]
+CATS_DESP = ["B", "C", "E", "F", "G", "I"]
+CLASSES_CUSTO = ["C - Custos Operacionais", "C2 - Custos com Motorista"]
+
+CLASSES = (df[df[COL_CATEG].isin(CATS_DESP)][[COL_CATEG, COL_CLASS]]
+           .drop_duplicates().sort_values([COL_CATEG, COL_CLASS])[COL_CLASS].tolist())
+
+def receita(ano, meses):
+    s = df[(df[COL_CATEG] == "A") & (df["Ano"] == ano) & (df["MesNome"].isin(meses))]
+    return s[COL_VALOR].sum()
+
+def valor_classe(ano, meses):
+    s = df[(df[COL_CATEG].isin(CATS_DESP)) & (df["Ano"] == ano) &
+           (df["MesNome"].isin(meses))]
+    return s.groupby(COL_CLASS, observed=True)[COL_VALOR].sum()
+
+def av_classes(ano, meses):
+    rec = receita(ano, meses)
+    if not rec:
+        return pd.Series(np.nan, index=CLASSES)
+    v = valor_classe(ano, meses).reindex(CLASSES).fillna(0)
+    return -v / rec * 100          # despesa vira % positivo; rateio (crédito) vira negativo
+
+def av_mascara(ano, meses, rec):
+    if not rec:
+        return pd.Series(dtype=float)
+    s = (df[(df[COL_CATEG] == "C") & (df[COL_CLASS].isin(CLASSES_CUSTO)) &
+            (df["Ano"] == ano) & (df["MesNome"].isin(meses))]
+         .groupby(COL_MASK, observed=True)[COL_VALOR].sum())
+    return -s / rec * 100
+
+def pct(v):
+    return "—" if pd.isna(v) else f"{v:.2f}%".replace(".", ",")
+
+TH_BASE = "background:#0B2545;color:#ffffff;padding:0.6rem 0.8rem;font-weight:600;font-size:0.92rem;"
+TD_BASE = "padding:0.55rem 0.8rem;border-bottom:1px solid #E2E5EA;font-size:0.92rem;"
+
+def tabela(cabecalho, linhas, negrito_ultima=False):
+    ths = ""
+    for j, c in enumerate(cabecalho):
+        alinha = "" if j == 0 else "text-align:right;"
+        ths += f"<th style='{TH_BASE}{alinha}'>{c}</th>"
+    trs = ""
+    for k, linha in enumerate(linhas):
+        fundo = "font-weight:700;background:#F7F8FA;" if (negrito_ultima and k == len(linhas) - 1) else ""
+        tds = ""
+        for j, c in enumerate(linha):
+            alinha = "" if j == 0 else "text-align:right;"
+            tds += f"<td style='{TD_BASE}{alinha}{fundo}'>{c}</td>"
+        trs += f"<tr>{tds}</tr>"
+    return ("<div style='overflow-x:auto;'>"
+            "<table style='border-collapse:collapse;width:100%;margin:0.5rem 0 1rem 0;'>"
+            f"<thead><tr>{ths}</tr></thead><tbody>{trs}</tbody></table></div>")
+
+def titulo_secao(texto):
+    return ("<h2 style='color:#0B2545;font-weight:700;font-size:1.4rem;"
+            "border-bottom:3px solid #0B2545;padding-bottom:0.4rem;margin-top:2.8rem;'>"
+            f"{texto}</h2>")
+
+def nota(texto):
+    return ("<p style='font-size:0.8rem;color:#64748B;margin:-0.2rem 0 0.6rem 0;'>"
+            f"{texto}</p>")
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+display(HTML(
+    "<div style='background:linear-gradient(135deg,#0B2545 0%,#2E4472 100%);"
+    "border-bottom:4px solid #C9A227;color:white;padding:2.5rem 2rem;"
+    "border-radius:10px;margin-bottom:2rem;'>"
+    "<h1 style='color:white;margin:0;font-size:1.8rem;border:none;'>Análise Vertical</h1>"
+    "<p style='color:#C7D2E8;margin:0.4rem 0 0;'>"
+    f"Transportadora Moraes e Silveira — {MES_FOCO}/{ANO_FOCO} · % sobre a Receita Bruta (A)</p>"
+    "</div>"))
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+# ---------- Tabela 1: último trimestre + acumulado do ano ----------
+cab1 = ["Classificação"] + [f"{m[:3]}/{ANO_FOCO}" for m in MESES_TRI] + \
+       [f"Acumulado Jan–{MES_CURTO}/{ANO_FOCO}"]
+
+av_tri  = {m: av_classes(ANO_FOCO, [m]) for m in MESES_TRI}
+av_acum = av_classes(ANO_FOCO, MESES_ATE)
+
+linhas1 = []
+for cls in CLASSES:
+    linhas1.append([cls] + [pct(av_tri[m][cls]) for m in MESES_TRI] + [pct(av_acum[cls])])
+linhas1.append(["Total (inclui rateio)"] +
+               [pct(av_tri[m].sum(min_count=1)) for m in MESES_TRI] +
+               [pct(av_acum.sum(min_count=1))])
+
+rec_txt = " · ".join(f"{m[:3]}: {brl(receita(ANO_FOCO, [m]))}" for m in MESES_TRI)
+
+display(HTML(titulo_secao("Análise Vertical por Classificação — Último Trimestre e Ano")))
+display(HTML(nota(f"Receita total (denominador): {rec_txt} · "
+                  f"Jan–{MES_CURTO}/{ANO_FOCO}: {brl(receita(ANO_FOCO, MESES_ATE))}. "
+                  "Despesas em % positivo; créditos de rateio em % negativo.")))
+display(HTML(tabela(cab1, linhas1, negrito_ultima=True)))
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+# ---------- Tabela 2: comparativo anual até o mês analisado ----------
+cab2 = ["Classificação",
+        f"{ANO_2024} (Jan–{MES_CURTO})",
+        f"{ANO_ANT} (Jan–{MES_CURTO})",
+        f"{ANO_FOCO} (Jan–{MES_CURTO})"]
+
+av_2024 = av_classes(ANO_2024, MESES_ATE)
+av_2025 = av_classes(ANO_ANT, MESES_ATE)
+av_2026 = av_classes(ANO_FOCO, MESES_ATE)
+
+linhas2 = []
+for cls in CLASSES:
+    linhas2.append([cls, pct(av_2024[cls]), pct(av_2025[cls]), pct(av_2026[cls])])
+linhas2.append(["Total (inclui rateio)",
+                pct(av_2024.sum(min_count=1)),
+                pct(av_2025.sum(min_count=1)),
+                pct(av_2026.sum(min_count=1))])
+
+display(HTML(titulo_secao("Comparativo Anual — Análise Vertical até o Mês")))
+display(HTML(nota(f"{ANO_2024}: não há lançamentos na base; a coluna fica em branco "
+                  "até que os dados sejam incluídos.")))
+display(HTML(tabela(cab2, linhas2, negrito_ultima=True)))
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+# ---------- Tabela 3: máscaras de custo (C - Custos Operacionais e C2 - Motorista) ----------
+rec_mes = receita(ANO_FOCO, [MES_FOCO])
+rec_ano = receita(ANO_FOCO, MESES_ATE)
+rec_ant = receita(ANO_ANT, MESES_ATE)
+
+t = pd.DataFrame({
+    "mes": av_mascara(ANO_FOCO, [MES_FOCO], rec_mes),
+    "ano": av_mascara(ANO_FOCO, MESES_ATE, rec_ano),
+    "ant": av_mascara(ANO_ANT, MESES_ATE, rec_ant),
+}).fillna(0)
+t = t[(t.abs() > 0).any(axis=1)].sort_values("mes", ascending=False)
+
+cab3 = ["Máscara",
+        f"No mês ({MES_CURTO}/{ANO_FOCO})",
+        f"No ano (Jan–{MES_CURTO}/{ANO_FOCO})",
+        f"Ano anterior (Jan–{MES_CURTO}/{ANO_ANT})"]
+
+linhas3 = [[mask, pct(r["mes"]), pct(r["ano"]), pct(r["ant"])] for mask, r in t.iterrows()]
+linhas3.append(["Total (custos C + C2)",
+                pct(t["mes"].sum()), pct(t["ano"].sum()), pct(t["ant"].sum())])
+
+display(HTML(titulo_secao("Análise Vertical dos Custos por Máscara")))
+display(HTML(nota("Considera as classificações C - Custos Operacionais e C2 - Custos com Motorista. "
+                  "Rateios (C1) não entram nesta tabela.")))
+display(HTML(tabela(cab3, linhas3, negrito_ultima=True)))
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+display(HTML(titulo_secao("Notas de Metodologia")))
+display(HTML(
+    "<div style='background:#FFF7ED;border:1px solid #FDBA74;border-left:5px solid #B45309;"
+    "border-radius:8px;padding:0.9rem 1.2rem;margin:1rem 0 1.5rem 0;font-size:0.92rem;color:#7C2D12;'>"
+    "<p style='margin:0;'>Base: Categoria A (Receita Bruta) como denominador. Despesas aparecem com % "
+    "positivo; o crédito de rateio (C1 - Rateio) aparece com % negativo, pois reduz o custo total do "
+    "período. O comparativo de 2024 fica em branco porque não há lançamentos desse ano na base. "
+    f"Ano anterior compara Janeiro até o mês de foco de {ANO_ANT}.</p></div>"))
+```

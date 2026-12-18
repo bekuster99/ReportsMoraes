@@ -1,0 +1,146 @@
+/* ===== Paleta Moraes e Silveira (herdada do relatório validado) ===== */
+:root {
+  --azul-escuro: #0B2545;
+  --azul-grad:   #2E4472;
+  --dourado:     #C9A227;
+  --slate:       #64748B;
+  --bg-soft:     #F7F8FA;
+  --positive:    #0F766E;
+  --negative:    #B91C1C;
+  --warning:     #B45309;
+  --border:      #E2E5EA;
+}
+
+body {
+  font-family: -apple-system, "Segoe UI", "Inter", Helvetica, Arial, sans-serif;
+  color: #1E293B;
+  background: var(--bg-soft);
+}
+
+/* ===== Banner do relatório (gradiente do relatório antigo + acento dourado) ===== */
+.banner-relatorio {
+  background: linear-gradient(135deg, var(--azul-escuro) 0%, var(--azul-grad) 100%);
+  border-bottom: 4px solid var(--dourado);
+  color: white;
+  padding: 2.5rem 2rem;
+  border-radius: 10px;
+  margin-bottom: 2rem;
+}
+.banner-relatorio h1 {
+  color: white;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  border: none;
+  margin: 0;
+  font-size: 1.8rem;
+}
+.banner-relatorio p {
+  color: #C7D2E8;
+  font-weight: 400;
+  margin: 0.4rem 0 0;
+}
+
+/* ===== Cards de KPI (grade do relatório antigo) ===== */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 2rem 0;
+}
+.kpi-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--dourado);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  padding: 1.1rem 1.3rem;
+}
+.kpi-titulo {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--slate);
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+.kpi-valor {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--azul-escuro);
+  line-height: 1.15;
+}
+.kpi-delta {
+  font-size: 0.75rem;
+  color: var(--slate);
+  margin-top: 0.3rem;
+}
+.kpi-delta.kpi-up   { color: var(--positive); font-weight: 600; }
+.kpi-delta.kpi-down { color: var(--negative); font-weight: 600; }
+
+/* ===== Títulos de seção (padrão do relatório antigo) ===== */
+.secao-titulo {
+  color: var(--azul-escuro);
+  font-weight: 700;
+  font-size: 1.4rem;
+  border-bottom: 3px solid var(--azul-escuro);
+  padding-bottom: 0.4rem;
+  margin-top: 2.8rem;
+}
+
+/* ===== Tabelas (para as próximas páginas: Custos, AV, Indicadores) ===== */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92rem;
+}
+table thead th {
+  background: var(--azul-escuro);
+  color: white;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  font-weight: 600;
+}
+table tbody td {
+  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+table tbody tr:nth-child(even) {
+  background: var(--bg-soft);
+}
+
+/* ===== Caixa de alerta (achados de auditoria) ===== */
+.alerta-caixa {
+  background: #FFF7ED;
+  border: 1px solid #FDBA74;
+  border-left: 5px solid var(--warning);
+  border-radius: 8px;
+  padding: 0.9rem 1.2rem;
+  margin: 1rem 0 1.5rem 0;
+  font-size: 0.92rem;
+  color: #7C2D12;
+}
+
+/* ===== Rodapé de nota ===== */
+.rodape-nota {
+  color: var(--slate);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.8rem;
+  margin-top: 3rem;
+}
+
+/* ===== Navbar (site GitHub Pages) ===== */
+.navbar {
+  background-color: var(--azul-escuro) !important;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25);
+}
+.navbar .navbar-title,
+.navbar .navbar-brand,
+.navbar .nav-link,
+.navbar .dropdown-item {
+  color: var(--dourado) !important;
+}
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+  color: #ffffff !important;
+}

@@ -1,0 +1,123 @@
+---
+format:
+  html:
+    page-layout: full
+    theme: cosmo
+    toc: false
+    css: styles.css
+execute:
+  echo: false
+---
+
+```{python}
+#| include: false
+#| warning: false
+#| message: false
+import sys; sys.path.insert(0, "scripts")
+import numpy as np
+import pandas as pd
+import plotly.express as px
+from IPython.display import HTML, display
+from loader import (carregar_base, janela_13m, media_ano_fechada,
+                    brl, MES_FOCO, ANO_FOCO, ORDEM_MESES, COL_VALOR)
+
+# ---------- Construtor de HTML (tags nascem em tempo de execução) ----------
+DIV_, H1_, P_, H2_ = "div", "h1", "p", "h2"
+C_BANNER, C_ROW, C_CARD      = "banner-relatorio", "kpi-row", "kpi-card"
+C_TITULO, C_VALOR, C_DELTA   = "kpi-titulo", "kpi-valor", "kpi-delta"
+C_UP, C_DOWN, C_SECAO        = "kpi-up", "kpi-down", "secao-titulo"
+
+def el(nome_tag, classe=None, conteudo=""):
+    atributo = f" class='{classe}'" if classe else ""
+    return f"<{nome_tag}{atributo}>{conteudo}</{nome_tag}>"
+
+# ---------- Dados ----------
+df = carregar_base()
+receitas = df[df["Categoria DRG CP"] == "A"]
+
+def total(ano, mes):
+    return receitas.loc[(receitas["Ano"] == ano) & (receitas["MesNome"] == mes), COL_VALOR].sum()
+
+i = ORDEM_MESES.index(MES_FOCO)
+mes_ant = ORDEM_MESES[i - 1] if i > 0 else ORDEM_MESES[-1]
+ano_ant = ANO_FOCO if i > 0 else ANO_FOCO - 1
+
+receita_mes = total(ANO_FOCO, MES_FOCO)
+rec_mes_ant = total(ano_ant, mes_ant)
+rec_ano_ant = total(ANO_FOCO - 1, MES_FOCO)
+media_ano   = media_ano_fechada(df, categoria="A")
+
+var_mes_ant = (receita_mes - rec_mes_ant) / abs(rec_mes_ant) * 100
+var_ano_ant = (receita_mes - rec_ano_ant) / abs(rec_ano_ant) * 100
+
+serie = janela_13m(receitas).groupby("AnoMes", observed=True)[COL_VALOR].sum().reset_index()
+serie["destaque"] = serie["AnoMes"] == f"{ANO_FOCO}-{i+1:02d}"
+serie["valor_fmt"] = serie[COL_VALOR].map(lambda v: f"{v:,.2f}".replace(",", "X")
+                                          .replace(".", ",").replace("X", "."))
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+
+def _seta(v):
+    return "▲" if v >= 0 else "▼"
+
+def _card(titulo, valor, delta="", classe_delta=""):
+    partes = [el(DIV_, C_TITULO, titulo), el(DIV_, C_VALOR, valor)]
+    if delta:
+        partes.append(el(DIV_, f"{C_DELTA} {classe_delta}", delta))
+    return el(DIV_, C_CARD, "".join(partes))
+
+banner = el(DIV_, C_BANNER,
+            el(H1_, None, "Análise Mensal de Receitas") +
+            el(P_,  None, f"Transportadora Moraes e Silveira — {MES_FOCO}/{ANO_FOCO}"))
+
+cards = el(DIV_, C_ROW,
+    _card("Receitas no Mês", brl(receita_mes)) +
+    _card("Variação Mês Anterior",
+          f"{_seta(var_mes_ant)} {abs(var_mes_ant):.1f}%".replace(".", ","),
+          f"{brl(receita_mes)} vs {brl(rec_mes_ant)}",
+          C_UP if var_mes_ant >= 0 else C_DOWN) +
+    _card("Variação Ano Anterior",
+          f"{_seta(var_ano_ant)} {abs(var_ano_ant):.1f}%".replace(".", ","),
+          f"{brl(receita_mes)} vs {brl(rec_ano_ant)}",
+          C_UP if var_ano_ant >= 0 else C_DOWN) +
+    _card("Média do Ano", brl(media_ano),
+          f"Média Jan–{MES_FOCO}/{ANO_FOCO} · " +
+          ("acima da média" if receita_mes >= media_ano else "abaixo da média"),
+          C_UP if receita_mes >= media_ano else C_DOWN))
+
+display(HTML(banner + cards))
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| message: false
+display(HTML(el(H2_, C_SECAO,
+    f"Evolução das Receitas — {MES_FOCO}/{ANO_FOCO - 1} a {MES_FOCO}/{ANO_FOCO}")))
+
+# hovertemplate montado por concatenação: imune a remoção de tags na cópia
+_EXTRA = "<extra" + "></extra>"
+fig = px.bar(
+    serie, x="AnoMes", y=COL_VALOR,
+    color="destaque",
+    color_discrete_map={True: "#C9A227", False: "#0B2545"},
+    labels={COL_VALOR: "Receita (R$)", "AnoMes": ""},
+    custom_data=["valor_fmt"],
+)
+fig.update_traces(
+    hovertemplate="R$ %{customdata[0]}" + _EXTRA,
+)
+fig.update_layout(
+    showlegend=False,
+    plot_bgcolor="rgba(0,0,0,0)",
+    paper_bgcolor="rgba(0,0,0,0)",
+    font=dict(family="Segoe UI, Arial", size=13, color="#1E293B"),
+    margin=dict(t=10, b=10),
+    height=400,
+)
+fig.show()
+```

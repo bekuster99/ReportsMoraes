@@ -1,0 +1,35 @@
+project:
+  type: website
+  output-dir: docs          # o GitHub Pages publica daqui
+
+website:
+  title: "Auditoria Moraes e Silveira"
+  navbar:
+    background: "#0B2545"
+    foreground: "#C9A227"
+    left:
+      - href: index.qmd
+        text: Resumo Executivo
+      - href: Receitas.qmd
+        text: Receitas (A)
+      - href: Deducoes.qmd
+        text: Deduções (B)
+      - href: Custos.qmd
+        text: Custos (C)
+      - href: Pessoal.qmd
+        text: Pessoal Garagem (E)
+      - href: Admin-Outros.qmd
+        text: Admin e Outros (F/F2)
+      - href: Analise-Vertical.qmd
+        text: Análise Vertical
+      - href: Indicadores.qmd
+        text: Indicadores
+      - href: Fluxo.qmd
+        text: Fluxo de Caixa
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    page-layout: full
