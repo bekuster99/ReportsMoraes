@@ -193,17 +193,3 @@ display(HTML(nota("Considera as classificações C - Custos Operacionais e C2 - 
                   "Rateios (C1) não entram nesta tabela.")))
 display(HTML(tabela(cab3, linhas3, negrito_ultima=True)))
 ```
-
-```{python}
-#| echo: false
-#| warning: false
-#| message: false
-display(HTML(titulo_secao("Notas de Metodologia")))
-display(HTML(
-    "<div style='background:#FFF7ED;border:1px solid #FDBA74;border-left:5px solid #B45309;"
-    "border-radius:8px;padding:0.9rem 1.2rem;margin:1rem 0 1.5rem 0;font-size:0.92rem;color:#7C2D12;'>"
-    "<p style='margin:0;'>Base: Categoria A (Receita Bruta) como denominador. Despesas aparecem com % "
-    "positivo; o crédito de rateio (C1 - Rateio) aparece com % negativo, pois reduz o custo total do "
-    "período. O comparativo de 2024 fica em branco porque não há lançamentos desse ano na base. "
-    f"Ano anterior compara Janeiro até o mês de foco de {ANO_ANT}.</p></div>"))
-```
